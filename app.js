@@ -71,16 +71,24 @@ const DEFAULT_EX = [
 ];
 const REST_OPTS = [30, 45, 60, 75, 90, 105, 120, 150, 180, 240, 300];
 // ★ アップデートのたびに version.json と同じ値に上げる（sw.js の CACHE も変える）
-const APP_VERSION = '2026.11.28.1';
+const APP_VERSION = '2026.11.28.2';
+// カラーパレット（ベース色 × アクセント色）。色の実体は styles.css の html[data-theme="…"]。
+// s = [ベース色, アクセントのグラデーション3色]
 const THEMES = [
-  { id: 'gold', en: 'GOLD', ja: 'ゴールド', g: ['#efd790', '#d2ad58', '#a8822f'] },
-  { id: 'platinum', en: 'PLATINUM', ja: 'プラチナ', g: ['#f6f6f4', '#c9c9c5', '#8c8c88'] },
-  { id: 'crimson', en: 'CRIMSON', ja: 'クリムゾン', g: ['#ee7e87', '#bf2c38', '#7e131c'] },
-  { id: 'emerald', en: 'EMERALD', ja: 'エメラルド', g: ['#9fe6c1', '#36a66f', '#176a41'] },
-  { id: 'sapphire', en: 'SAPPHIRE', ja: 'サファイア', g: ['#a9cbff', '#4680e2', '#1d4ca0'] },
-  { id: 'rosegold', en: 'ROSE GOLD', ja: 'ローズ', g: ['#f8d8cc', '#d89c88', '#a46552'] },
-  { id: 'violet', en: 'ROYAL', ja: 'パープル', g: ['#d8c2ff', '#9466e0', '#5b379f'] },
+  { id: 'gold', dark: true, en: 'OBSIDIAN × GOLD', ja: 'ブラック × ゴールド', s: ['#050505', '#efd790', '#d2ad58', '#a8822f'] },
+  { id: 'navy', dark: true, en: 'MIDNIGHT × GOLD', ja: 'ネイビー × ゴールド', s: ['#060a12', '#efd790', '#d2ad58', '#a8822f'] },
+  { id: 'forest', dark: true, en: 'RACING GREEN × BRASS', ja: '深緑 × 真鍮', s: ['#04100b', '#ead6a0', '#c4a25a', '#8f7130'] },
+  { id: 'wine', dark: true, en: 'BORDEAUX × CHAMPAGNE', ja: 'ボルドー × シャンパン', s: ['#110508', '#f4e6cc', '#dcc095', '#a88a5e'] },
+  { id: 'crimson', dark: true, en: 'CHARCOAL × CRIMSON', ja: 'チャコール × クリムゾン', s: ['#0b0b0c', '#ee7e87', '#bf2c38', '#7e131c'] },
+  { id: 'platinum', dark: true, en: 'GRAPHITE × PLATINUM', ja: 'グラファイト × プラチナ', s: ['#0e0f11', '#f7f8f9', '#cdd0d4', '#8d9197'] },
+  { id: 'rosegold', dark: true, en: 'COCOA × ROSE GOLD', ja: 'ココア × ローズゴールド', s: ['#0f0a09', '#f8d8cc', '#d89c88', '#a46552'] },
+  { id: 'pearl', en: 'PEARL × GOLD', ja: 'パール × ゴールド', s: ['#f6f3ec', '#e7c977', '#c9a24a', '#9c7628'] },
+  { id: 'ivory', en: 'IVORY × NAVY', ja: 'アイボリー × ネイビー', s: ['#f3efe6', '#3d5f9c', '#23427a', '#142a52'] },
+  { id: 'sand', en: 'SAND × TERRACOTTA', ja: 'サンド × テラコッタ', s: ['#efe8dd', '#d98666', '#b85d3e', '#8a3e25'] },
+  { id: 'sage', en: 'SAGE × FOREST', ja: 'セージ × フォレスト', s: ['#e9ede6', '#4f8a66', '#336649', '#1f4330'] },
+  { id: 'blush', en: 'BLUSH × BORDEAUX', ja: 'ブラッシュ × ボルドー', s: ['#f5ebe8', '#a5364f', '#82233a', '#561424'] },
 ];
+const THEME_ALIAS = { emerald: 'forest', sapphire: 'navy', violet: 'wine' }; // 以前の版のパレット名
 const COLS = ['exercises', 'folders', 'routines', 'workouts', 'body', 'plans'];
 
 /* ===================== state ===================== */
@@ -318,20 +326,20 @@ function lineChart(pts, { color = accent(), unit = '' } = {}) {
   const x = i => pl + (pts.length === 1 ? (W - pl - pr) / 2 : i * (W - pl - pr) / (pts.length - 1));
   const y = v => pt + (H - pt - pb) * (1 - (v - mn) / (mx - mn));
   let g = '';
-  for (let k = 0; k <= 3; k++) { const v = mn + (mx - mn) * k / 3; const yy = y(v); g += `<line x1="${pl}" x2="${W - pr}" y1="${yy}" y2="${yy}" stroke="#262320" stroke-width="1"/><text x="${pl - 6}" y="${yy + 3}" text-anchor="end">${fmtN(v)}</text>`; }
+  for (let k = 0; k <= 3; k++) { const v = mn + (mx - mn) * k / 3; const yy = y(v); g += `<line x1="${pl}" x2="${W - pr}" y1="${yy}" y2="${yy}" style="stroke:var(--line)" stroke-width="1"/><text x="${pl - 6}" y="${yy + 3}" text-anchor="end">${fmtN(v)}</text>`; }
   const idx = [...new Set([0, Math.floor((pts.length - 1) / 2), pts.length - 1])];
   idx.forEach(i => { g += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${esc(pts[i].l)}</text>`; });
   const d = pts.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.v).toFixed(1)}`).join('');
   const area = `${d}L${x(pts.length - 1)},${H - pb}L${x(0)},${H - pb}Z`;
   const last = pts[pts.length - 1]; const gid = 'g' + Math.random().toString(36).slice(2, 7);
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".28"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>${g}<path d="${area}" fill="url(#${gid})"/><path d="${d}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>${pts.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.v)}" r="${pts.length > 30 ? 1.6 : 2.6}" fill="#0b0b0b" stroke="${color}" stroke-width="1.5"/>`).join('')}<text class="cv" x="${x(pts.length - 1)}" y="${y(last.v) - 9}" text-anchor="end">${fmtN(last.v)}${unit}</text></svg>`;
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".28"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>${g}<path d="${area}" fill="url(#${gid})"/><path d="${d}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>${pts.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.v)}" r="${pts.length > 30 ? 1.6 : 2.6}" style="fill:var(--bg)" stroke="${color}" stroke-width="1.5"/>`).join('')}<text class="cv" x="${x(pts.length - 1)}" y="${y(last.v) - 9}" text-anchor="end">${fmtN(last.v)}${unit}</text></svg>`;
 }
 function barChart(pts, { color = accent() } = {}) {
   const W = 340, H = 170, pl = 38, pr = 8, pt = 12, pb = 24;
   const mx = Math.max(1, ...pts.map(p => p.v));
   const bw = (W - pl - pr) / pts.length;
   let g = '';
-  for (let k = 0; k <= 3; k++) { const v = mx * k / 3; const yy = pt + (H - pt - pb) * (1 - k / 3); g += `<line x1="${pl}" x2="${W - pr}" y1="${yy}" y2="${yy}" stroke="#262320"/><text x="${pl - 6}" y="${yy + 3}" text-anchor="end">${v >= 1000 ? fmtN(v / 1000) + 'k' : fmtN(v)}</text>`; }
+  for (let k = 0; k <= 3; k++) { const v = mx * k / 3; const yy = pt + (H - pt - pb) * (1 - k / 3); g += `<line x1="${pl}" x2="${W - pr}" y1="${yy}" y2="${yy}" style="stroke:var(--line)"/><text x="${pl - 6}" y="${yy + 3}" text-anchor="end">${v >= 1000 ? fmtN(v / 1000) + 'k' : fmtN(v)}</text>`; }
   pts.forEach((p, i) => {
     const h = (H - pt - pb) * p.v / mx; const xx = pl + i * bw + bw * 0.2;
     g += `<rect x="${xx}" y="${H - pb - h}" width="${bw * 0.6}" height="${Math.max(h, 0)}" fill="${color}" opacity="${i === pts.length - 1 ? 1 : .45}"/>`;
@@ -505,7 +513,7 @@ function vSettings() {
     <button class="set-item" data-a="openLib"><span>種目の管理</span><span class="muted small">${visibleEx().length}種目 ${I.chev}</span></button>
   </div>
   <div class="sec-title"><span>COLOR</span><small>カラーパレット</small></div>
-  <div class="group"><div class="pal-grid">${THEMES.map(t => `<button class="pal ${(st.theme || 'gold') === t.id ? 'on' : ''}" data-a="setTheme" data-v="${t.id}"><i style="background:linear-gradient(180deg,${t.g[0]},${t.g[1]} 45%,${t.g[2]})"></i><span>${t.en}</span><small>${t.ja}</small></button>`).join('')}</div></div>
+  <div class="group">${[['DARK', 'ダークベース', true], ['LIGHT', 'ライトベース', false]].map(([en, ja, dk]) => `<div class="pal-sec"><span>${en}</span><small>${ja}</small></div><div class="pal-grid">${THEMES.filter(t => !!t.dark === dk).map(t => `<button class="pal ${themeId() === t.id ? 'on' : ''}" data-a="setTheme" data-v="${t.id}"><i style="background:${t.s[0]}"><b style="background:linear-gradient(180deg,${t.s[1]},${t.s[2]} 45%,${t.s[3]})"></b></i><span class="pal-t"><span>${t.en}</span><small>${t.ja}</small></span></button>`).join('')}</div>`).join('')}</div>
   <div class="sec-title"><span>APP</span><small>アプリ</small></div>
   <div class="group">
     <div class="set-item"><span>バージョン</span><span class="muted small ver-line">v${APP_VERSION}${S.latest && S.latest !== APP_VERSION ? '　→　最新 v' + S.latest : ''}</span></div>
@@ -521,7 +529,16 @@ function vSettings() {
 }
 
 /* ===================== render ===================== */
-function applyTheme() { const th = S.data.settings.theme || 'gold'; if (document.documentElement.dataset.theme !== th) document.documentElement.dataset.theme = th; }
+function themeId() { const t = THEME_ALIAS[S.data.settings.theme] || S.data.settings.theme; return THEMES.some(x => x.id === t) ? t : 'gold'; }
+function applyTheme() {
+  const th = themeId(), root = document.documentElement;
+  if (root.dataset.theme === th) return;
+  root.dataset.theme = th;
+  const t = THEMES.find(x => x.id === th);
+  const mc = document.querySelector('meta[name=theme-color]'); if (mc) mc.content = t.s[0];
+  const sb = document.querySelector('meta[name=apple-mobile-web-app-status-bar-style]'); if (sb) sb.content = t.dark ? 'black-translucent' : 'default';
+  try { localStorage.setItem('mytraining.theme', JSON.stringify({ id: th, bg: t.s[0], dark: !!t.dark })); } catch (e) { }
+}
 function render() {
   applyTheme();
   const t = S.ui.tab;
