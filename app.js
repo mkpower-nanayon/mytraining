@@ -989,10 +989,9 @@ function syncSetupDialog() {
     const el = dlg(`<h3>クラウド同期の設定</h3>
       <p class="muted small" style="margin:0 0 10px">GitHubの非公開リポジトリに記録を保存します。Safari・ホーム画面のアプリ・他の端末で同じトークンを入力すると、記録が共有されます。</p>
       <ol class="steps">
-        <li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">トークン作成ページ</a>を開く</li>
-        <li>Token name に「MyTraining」、Expiration に「No expiration」（または長めの期限）を設定</li>
+        <li><a href="https://github.com/settings/personal-access-tokens/new?name=MyTraining&description=MyTraining+sync&expires_in=none&contents=write" target="_blank" rel="noopener">トークン作成ページ</a>を開く（名前・期限・権限は入力済み）</li>
         <li>Repository access で「Only select repositories」→ <b>mytraining-data</b> を選択</li>
-        <li>Permissions の「Contents」を <b>Read and write</b> にして作成</li>
+        <li>一番下の「Generate token」を押し、確認画面でもう一度「Generate token」</li>
         <li>表示されたトークン（github_pat_…）をコピーして下に貼り付け</li>
       </ol>
       <label>トークン<input id="sy-token" type="password" autocomplete="off" placeholder="github_pat_..." value="${esc(SY.token || '')}"></label>
