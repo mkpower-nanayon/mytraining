@@ -70,6 +70,17 @@ const DEFAULT_EX = [
   ['cardio', 'ランニング', 'cardio'], ['cardio', 'ウォーキング', 'cardio'], ['cardio', 'エアロバイク', 'cardio'], ['cardio', 'ローイングマシン', 'cardio'], ['cardio', 'ステアクライマー', 'cardio'], ['cardio', '縄跳び', 'sec'],
 ];
 const REST_OPTS = [30, 45, 60, 75, 90, 105, 120, 150, 180, 240, 300];
+// ★ アップデートのたびに version.json と同じ値に上げる（sw.js の CACHE も変える）
+const APP_VERSION = '2026.11.28.1';
+const THEMES = [
+  { id: 'gold', en: 'GOLD', ja: 'ゴールド', g: ['#efd790', '#d2ad58', '#a8822f'] },
+  { id: 'platinum', en: 'PLATINUM', ja: 'プラチナ', g: ['#f6f6f4', '#c9c9c5', '#8c8c88'] },
+  { id: 'crimson', en: 'CRIMSON', ja: 'クリムゾン', g: ['#ee7e87', '#bf2c38', '#7e131c'] },
+  { id: 'emerald', en: 'EMERALD', ja: 'エメラルド', g: ['#9fe6c1', '#36a66f', '#176a41'] },
+  { id: 'sapphire', en: 'SAPPHIRE', ja: 'サファイア', g: ['#a9cbff', '#4680e2', '#1d4ca0'] },
+  { id: 'rosegold', en: 'ROSE GOLD', ja: 'ローズ', g: ['#f8d8cc', '#d89c88', '#a46552'] },
+  { id: 'violet', en: 'ROYAL', ja: 'パープル', g: ['#d8c2ff', '#9466e0', '#5b379f'] },
+];
 const COLS = ['exercises', 'folders', 'routines', 'workouts', 'body', 'plans'];
 
 /* ===================== state ===================== */
@@ -79,7 +90,7 @@ function fresh() {
     exercises: DEFAULT_EX.map(([part, name, type], i) => ({ id: 'd' + i, name, part, type: type || 'wr' })),
     folders: [{ id: 'f_default', name: 'マイルーティン' }],
     routines: [], workouts: [], body: [], plans: [], deleted: {},
-    settings: { unit: 'kg', rest: 90, autoRest: true, sound: true, vibrate: true },
+    settings: { unit: 'kg', rest: 90, autoRest: true, sound: true, vibrate: true, theme: 'gold' },
     active: null,
   };
 }
@@ -137,7 +148,7 @@ function saveSoon() { clearTimeout(saveT); saveT = setTimeout(() => { saveT = nu
 function flushSave() { if (saveT) { clearTimeout(saveT); saveT = null; save(); } }
 function saveUI() { try { localStorage.setItem(UIKEY, JSON.stringify({ closed: S.ui.closed })); } catch (e) { } }
 window.addEventListener('pagehide', flushSave);
-document.addEventListener('visibilitychange', () => { if (document.hidden) flushSave(); else syncNow(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushSave(); else { syncNow(); checkUpdate(); } });
 window.addEventListener('online', () => syncNow());
 
 function getEx(id) {
@@ -298,8 +309,8 @@ function sortable(list, onEnd) {
 }
 
 /* ===================== charts ===================== */
-const GOLD = '#c9a24a';
-function lineChart(pts, { color = GOLD, unit = '' } = {}) {
+const accent = () => getComputedStyle(document.documentElement).getPropertyValue('--gold').trim() || '#c9a24a';
+function lineChart(pts, { color = accent(), unit = '' } = {}) {
   if (!pts.length) return '<div class="empty">データがありません</div>';
   const W = 340, H = 170, pl = 38, pr = 12, pt = 16, pb = 24;
   const vals = pts.map(p => p.v); let mn = Math.min(...vals), mx = Math.max(...vals);
@@ -315,7 +326,7 @@ function lineChart(pts, { color = GOLD, unit = '' } = {}) {
   const last = pts[pts.length - 1]; const gid = 'g' + Math.random().toString(36).slice(2, 7);
   return `<svg class="chart" viewBox="0 0 ${W} ${H}"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".28"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>${g}<path d="${area}" fill="url(#${gid})"/><path d="${d}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>${pts.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.v)}" r="${pts.length > 30 ? 1.6 : 2.6}" fill="#0b0b0b" stroke="${color}" stroke-width="1.5"/>`).join('')}<text class="cv" x="${x(pts.length - 1)}" y="${y(last.v) - 9}" text-anchor="end">${fmtN(last.v)}${unit}</text></svg>`;
 }
-function barChart(pts, { color = GOLD } = {}) {
+function barChart(pts, { color = accent() } = {}) {
   const W = 340, H = 170, pl = 38, pr = 8, pt = 12, pb = 24;
   const mx = Math.max(1, ...pts.map(p => p.v));
   const bw = (W - pl - pr) / pts.length;
@@ -493,6 +504,13 @@ function vSettings() {
     ${tgl('vibrate', 'タイマー終了時のバイブ')}
     <button class="set-item" data-a="openLib"><span>種目の管理</span><span class="muted small">${visibleEx().length}種目 ${I.chev}</span></button>
   </div>
+  <div class="sec-title"><span>COLOR</span><small>カラーパレット</small></div>
+  <div class="group"><div class="pal-grid">${THEMES.map(t => `<button class="pal ${(st.theme || 'gold') === t.id ? 'on' : ''}" data-a="setTheme" data-v="${t.id}"><i style="background:linear-gradient(180deg,${t.g[0]},${t.g[1]} 45%,${t.g[2]})"></i><span>${t.en}</span><small>${t.ja}</small></button>`).join('')}</div></div>
+  <div class="sec-title"><span>APP</span><small>アプリ</small></div>
+  <div class="group">
+    <div class="set-item"><span>バージョン</span><span class="muted small ver-line">v${APP_VERSION}${S.latest && S.latest !== APP_VERSION ? '　→　最新 v' + S.latest : ''}</span></div>
+    <button class="set-item" data-a="checkUpd"><span class="gold">最新版を確認・アップデート</span><span class="muted">${I.sync}</span></button>
+  </div>
   <div class="sec-title"><span>DATA</span><small>データ</small></div>
   <div class="group">
     <button class="set-item" data-a="exportData"><span>バックアップを書き出す（JSON）</span><span class="muted">${I.chev}</span></button>
@@ -503,7 +521,9 @@ function vSettings() {
 }
 
 /* ===================== render ===================== */
+function applyTheme() { const th = S.data.settings.theme || 'gold'; if (document.documentElement.dataset.theme !== th) document.documentElement.dataset.theme = th; }
 function render() {
+  applyTheme();
   const t = S.ui.tab;
   $('#main').innerHTML = t === 'home' ? vHome() : t === 'routines' ? vRoutines() : t === 'stats' ? vStats() : vSettings();
   document.querySelectorAll('.nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
@@ -1005,6 +1025,35 @@ function syncSetupDialog() {
   });
 }
 
+/* ===================== app update ===================== */
+// version.json (公開中の最新版) と APP_VERSION (いま動いている版) を比べ、違えば更新する
+async function checkUpdate(manual) {
+  if (!location.protocol.startsWith('http')) return;
+  try {
+    const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) throw new Error(r.status);
+    const v = (await r.json()).v; S.latest = v;
+    if (v === APP_VERSION) { hideUpdBar(); if (manual) { toast('最新版です（v' + v + '）'); if (S.ui.tab === 'settings') render(); } return; }
+    if (manual) return applyUpdate();
+    let tried = null; try { tried = sessionStorage.getItem('mytraining.updTried'); } catch (e) { }
+    const busy = S.editor || sheets.length || document.querySelector('.dlg-bg');
+    if (!busy && tried !== v) { try { sessionStorage.setItem('mytraining.updTried', v); } catch (e) { } applyUpdate(); }
+    else showUpdBar(v);
+  } catch (e) { if (manual) uiAlert('更新を確認できませんでした（オフラインの可能性があります）'); }
+}
+async function applyUpdate() {
+  flushSave();
+  try { const reg = await navigator.serviceWorker?.getRegistration(); await reg?.update(); } catch (e) { }
+  try { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch (e) { }
+  try { localStorage.setItem('mytraining.updated', '1'); } catch (e) { }
+  location.reload();
+}
+function showUpdBar(v) {
+  const b = $('#updbar'); b.hidden = false;
+  b.innerHTML = `<div class="upd-in"><div class="grow"><small>UPDATE AVAILABLE</small><b>新しいバージョン v${esc(v)} があります</b></div><button class="btn sm primary" data-a="doUpdate">更新</button></div>`;
+}
+function hideUpdBar() { const b = $('#updbar'); b.hidden = true; b.innerHTML = ''; }
+
 /* ===================== actions ===================== */
 const A = {
   tab: d => { S.ui.tab = d.tab; S.ui.sortRt = false; closeAllSheets(); render(); window.scrollTo(0, 0); },
@@ -1196,6 +1245,9 @@ const A = {
     } catch (e) { SY = prev; saveSY(); render(); uiAlert('接続できませんでした：' + e.message); }
   },
   syncNowBtn: () => syncNow(true),
+  setTheme: d => { S.data.settings.theme = d.v; save(); render(); },
+  checkUpd: () => checkUpdate(true),
+  doUpdate: () => applyUpdate(),
   syncOff: async () => { if (!(await uiConfirm('この端末の同期を解除しますか？（端末内とクラウドのデータは残ります）', '解除', true))) return; SY = {}; saveSY(); render(); },
   exportData: () => {
     const blob = new Blob([JSON.stringify(S.data, null, 1)], { type: 'application/json' });
@@ -1263,3 +1315,5 @@ render(); renderRest();
 if (navigator.storage?.persist) navigator.storage.persist().catch(() => { });
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => { });
 syncNow();
+try { if (localStorage.getItem('mytraining.updated')) { localStorage.removeItem('mytraining.updated'); setTimeout(() => toast('最新版（v' + APP_VERSION + '）に更新しました'), 400); } } catch (e) { }
+setTimeout(() => checkUpdate(), 1500);
